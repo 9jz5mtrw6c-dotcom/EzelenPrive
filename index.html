@@ -571,10 +571,15 @@ function act(S,me,a){
  switch(a.t){
  case 'flip':
   if(S.hand!=null)return 'Leg eerst je omgedraaide tegel neer.';
-  if(S.phase!=='own')return 'Pak een tegel uit de berg.';if(!P.closed.length&&!P.open.length)return 'Je hebt geen stenen meer.';
+  if(S.phase!=='own')return 'Pak een tegel uit de berg.';if(!P.closed.length)return P.open.length?'Je dichte stapel is op. Keer eerst zelf je open stapel om.':'Je hebt geen stenen meer.';
   if(canAny(S,me))penalty(S,me,'vergat een zet');if(S.status!=='play'||S.phase!=='own')return null;
-  if(!P.closed.length){P.closed=P.open.slice().reverse();P.open=[];log(S,P.name+' draait zijn stapel opnieuw om.')}
+  if(!P.closed.length)return null;
   S.hand=P.closed.pop();return null;
+ case 'turn':
+  if(S.phase!=='own')return 'Pak een tegel uit de berg.';if(S.hand!=null)return 'Leg eerst je omgedraaide tegel neer.';
+  if(P.closed.length)return 'Je hebt nog tegels in je dichte stapel.';if(!P.open.length)return 'Je hebt geen stenen meer.';
+  if(canAny(S,me))penalty(S,me,'vergat een zet');if(S.status!=='play'||S.phase!=='own')return null;
+  P.closed=P.open.slice().reverse();P.open=[];log(S,P.name+' draait zijn open stapel om.');return null;
  case 'pick':{
   if(S.phase!=='berg')return 'De berg is op.';if(S.hand!=null)return 'Leg eerst je tegel neer.';const i=a.i|0;if(S.pool[i]==null)return 'Kies een tegel.';
   if(canAny(S,me))penalty(S,me,'vergat een zet');if(S.status!=='play'||S.phase!=='berg')return null;S.hand=S.pool.splice(i,1)[0];return null}
@@ -615,7 +620,7 @@ BOTS.ezel=(S,i)=>{
   S.players.forEach((q,k)=>{if(k!==i&&G.onPlayer(t,q.open))out.push({t:'play',src,dst:'p',i:k})})};
  if(S.hand!=null)tryTile('hand',S.hand);
  tryTile('open',G.top(P.open));
- if(S.hand==null){if(S.phase==='berg'&&S.pool.length)out.push({t:'pick',i:Math.floor(Math.random()*S.pool.length)});else out.push({t:'flip'})}
+ if(S.hand==null){if(S.phase==='berg'&&S.pool.length)out.push({t:'pick',i:Math.floor(Math.random()*S.pool.length)});else out.push(P.closed.length?{t:'flip'}:{t:'turn'})}
  else out.push({t:'dump'});
  return out;
 };
@@ -790,7 +795,7 @@ async function commitOnline(fn,quiet){
    S=out;ok=true;ping(out.v);
   }
   if(!ok){if(!quiet)toast('Iemand anders deed net een zet. Probeer het nog eens.');try{const s2=await ref.get();if(s2.exists)S=JSON.parse(s2.data().json)}catch(x){}}
- }catch(e){if(!quiet)toast('Opslaan lukte niet. Controleer je verbinding en probeer het nog eens.');try{const s2=await ref.get();if(s2.exists)S=JSON.parse(s2.data().json)}catch(x){}}
+ }catch(e){if(!quiet)toast('Opslaan lukte niet'+(e&&e.code?' (fout '+e.code+')':'')+'. Controleer je verbinding en probeer het nog eens.');try{const s2=await ref.get();if(s2.exists)S=JSON.parse(s2.data().json)}catch(x){}}
  finally{writing=false;onState()}
  return ok;
 }
@@ -847,7 +852,7 @@ async function createOnline(){
  if(!readName())return;let c;
  for(let i=0;i<6;i++){c=genCode();try{const s=await docRef(c).get();if(!s.exists)break}catch(e){break}}
  const lobby={game:gid,status:'lobby',v:1,host:myId,players:[{id:myId,name:myName,color:0}],log:[]};
- try{await docRef(c).set(wrapDoc(lobby))}catch(e){toast('Spel maken lukte niet. Controleer je verbinding.');return}
+ try{await docRef(c).set(wrapDoc(lobby))}catch(e){toast('Spel maken lukte niet'+(e&&e.code?' (fout '+e.code+')':e&&e.message?' ('+e.message+')':'')+'. Controleer je verbinding.');return}
  ui={};subscribe(c);
 }
 function joinFn(cur){
@@ -917,6 +922,7 @@ function tile(t,opt={}){
 const back=(n,a,lbl)=>`<button class="et back big" ${a||'tabindex="-1"'} aria-label="Dichte stapel: ${n} tegels"><span class="bkm" style="background-image:url(${EZ_HEAD})"></span><small class="bkn">${n} dicht</small></button>`;
 function view(me){
  const P=S.players[me],my=me===S.turn&&S.status==='play',berg=S.phase==='berg';
+ if(!my||!P||P.closed.length||S.hand!=null)ui.askTurn=false;
  if(!my)ui.src=null;else if(ui.src==='open'&&!P.open.length)ui.src=null;
  const src=my?(ui.src||(S.hand!=null?'hand':null)):null,can=src!=null&&!writing;
  const prev=ui.ezprev||{},cur={};const pop=(k,v)=>{cur[k]=v;return v!=null&&prev[k]!==v&&ui.ezprev!=null};
@@ -932,13 +938,13 @@ function view(me){
  const cnt=i=>{const q=S.players[i];if(G.isOut(S,i))return `<span class="bdg">${S.out.indexOf(i)+1}e uit</span>`;if(S.loser===i)return '<span class="bdg">ezel!</span>';return berg?`${q.open.length} open`:`${q.closed.length} dicht · ${q.open.length} open`};
  const others=`<div class="eopp n${opp.length}">${opp.map(i=>`<div class="eo ${S.turn===i&&S.status==='play'?'on':''}"><div class="eon">${dot(i)}<span><b>${pname(i)}</b><small>${cnt(i)}</small></span></div>${tile(G.top(S.players[i].open),{pop:pop('o'+i,S.players[i].open.length),n:S.players[i].open.length||null,a:can?`data-a="zp" data-v="${i}"`:''})}</div>`).join('')}</div>`;
  let own='';
- if(P)own=`<div class="eown">${berg?'':`<div class="ec">${back(P.closed.length,my&&S.hand==null&&(P.closed.length||P.open.length)&&!writing?'data-a="zflip"':'')}<span class="lbl">${!P.closed.length&&P.open.length?'Leeg: tik om om te keren':'Dicht'}</span></div>`}
+ if(P)own=`<div class="eown">${berg?'':`<div class="ec">${back(P.closed.length,my&&S.hand==null&&!writing?(P.closed.length?'data-a="zflip"':P.open.length?'data-a="zturnask"':''):'')}<span class="lbl">${!P.closed.length&&P.open.length?'Leeg: tik om om te keren':'Dicht'}</span></div>`}
   <div class="ec">${tile(my&&S.hand!=null?S.hand:null,{big:1,pop:pop('h',my?S.turnNo+':'+S.hand:null),sel:src==='hand'&&S.hand!=null,a:my&&S.hand!=null?'data-a="zsrc" data-v="hand"':''})}<span class="lbl">${berg?'Gepakt':'Omgedraaid'}</span></div>
   <div class="ec">${tile(G.top(P.open),{big:1,pop:pop('mine',P.open.length),sel:src==='open',n:P.open.length||null,a:my&&P.open.length?'data-a="zsrc" data-v="open"':''})}<span class="lbl">Jouw open</span></div></div>`;
  const heap=berg?`<div class="eberg"><span class="lbl">De berg · ${S.pool.length} tegels${my&&S.hand==null?' · tik er één aan':''}</span><div class="eheap">${S.pool.map((x,i)=>`<button class="eb" ${my&&S.hand==null&&!writing?`data-a="zpick" data-v="${i}"`:'tabindex="-1"'} aria-label="Dichte tegel"></button>`).join('')}</div></div>`:'';
  let acts='';
  if(my&&S.hand!=null){acts=`<button class="ab wide" style="grid-column:span 4" data-a="zdump" ${writing?'disabled':''}>Op eigen stapel</button>`}
- else if(my&&!berg)acts=`<button class="ab pri wide" style="grid-column:span 4" data-a="zflip" ${(P.closed.length||P.open.length)&&!writing?'':'disabled'}>${P.closed.length?'Draai tegel om':'Stapel omkeren en draaien'}</button>`;
+ else if(my&&!berg)acts=P.closed.length?`<button class="ab pri wide" style="grid-column:span 4" data-a="zflip" ${!writing?'':'disabled'}>Draai tegel om</button>`:`<button class="ab wide" style="grid-column:span 4" data-a="zturnask" ${P.open.length&&!writing?'':'disabled'}>Open stapel omkeren…</button>`;
  ui.ezprev=cur;
  return `<div class="ezg np${S.players.length} ${S.pool&&S.pool.length>80?'bigpool':S.pool&&S.pool.length>40?'midpool':''}"><div class="ezhead"><img src="${EZ_LOGO}" alt="Ezelen" width="64" height="64"><div class="ezstat ${my?'me':''}">${esc(st)}</div></div>${me<0?pls:''}${heap}${mid}${others}${own}<div class="ezlog">${esc(S.log[S.log.length-1]||'')}</div><div class="acts">${acts}</div></div>`;
 }
@@ -947,6 +953,9 @@ function click(a,v){
  const src=ui.src||(S.hand!=null?'hand':null);
  switch(a){
  case 'zflip':ui.src=null;commit({t:'flip'});break;
+ case 'zturnask':ui.src=null;ui.askTurn=true;render();break;
+ case 'zturn':ui.askTurn=false;commit({t:'turn'});break;
+ case 'zturnno':ui.askTurn=false;render();break;
  case 'zchoose':commit({t:'choose',c:v});break;
  case 'zpick':ui.src=null;commit({t:'pick',i:+v});break;
  case 'zsrc':ui.src=ui.src===v?null:v;render();break;
@@ -964,9 +973,12 @@ const rules=`<p>Jullie eigen variant. Er zijn een aantal stapels tegels van 1 t/
 <h3>Waar mag een tegel op?</h3><p><b>Midden:</b> een 1 begint een nieuwe stapel, daarna steeds 1 hoger tot 20. Een volle stapel gaat aan het eind van de beurt weg.<br><b>Bij een medespeler:</b> op zijn open stapel mag een tegel die 1 hoger of 1 lager is. Een 2 kan dus op een 3 en op een 1.</p>
 <h3>De ezel</h3><p>De ezel mag alleen op een 20, en op een ezel mag alleen een 20. Kun je hem nergens op een 20 kwijt, dan gaat hij op je eigen open stapel (daar hoeft geen 20 te liggen) en is je beurt voorbij.</p>
 <h3>Strafkaarten</h3><p>Het midden gaat voor: past je tegel in het midden, dan moet hij daar. Leg je hem toch bij een medespeler, of pak je een nieuwe tegel (of leg je op je eigen stapel) terwijl je nog iets kwijt had gekund, dan krijg je van iedere medespeler een strafkaart op je open stapel. Dat geldt ook voor de bovenste tegel van je eigen open stapel. De app geeft geen hints: zelf goed opletten!</p>
-<h3>Stapel leeg?</h3><p>Is je dichte stapel op, dan draai je je open stapel weer om en speel je verder. Dat kan zo vaak als nodig.</p>
+<h3>Stapel leeg?</h3><p>Is je dichte stapel op, dan mag je eerst nog verder met de bovenste tegel van je open stapel. Wil je verder draaien, kies dan zelf <b>Open stapel omkeren</b>: je open stapel wordt je nieuwe dichte stapel en je draait de bovenste tegel om. Dat kan zo vaak als nodig.</p>
 <h3>Einde</h3><p>Wie als eerste al zijn stenen kwijt is (dicht én open), heeft gewonnen. Op dat moment kiezen jullie:</p><p><b>Stoppen:</b> wie op dat moment de ezel heeft, is de ezel en verliest.<br><b>Doorspelen:</b> de anderen spelen door tot er één speler over is. Die is de ezel.</p><p>Komt de ezel op een middenstapel van 20, dan verdwijnt hij met die stapel uit het spel. Er wordt gewoon doorgespeeld tot de eerste speler uit is. Kiezen jullie dan voor stoppen, dan is niemand de ezel.</p>`;
 function sheetF(me){
+ if(ui.askTurn&&S.status==='play'&&S.phase==='own'&&me===S.turn&&S.players[me]&&!S.players[me].closed.length&&S.hand==null)
+  return shell('Open stapel omkeren?',`<p class="note">Je dichte stapel is op. Wil je je open stapel omkeren? Die wordt dan je nieuwe dichte stapel en daarna draai je de bovenste tegel om.</p><p class="note">Kun je je bovenste open tegel nog ergens kwijt? Doe dat dan eerst, anders krijg je strafkaarten.</p>
+  <button class="btn" data-a="zturn" ${writing?'disabled':''}>Ja, omkeren</button><button class="btn alt" data-a="zturnno">Nee, nog niet</button>`,false);
  if(S.phase!=='choose'||S.status!=='play')return '';
  const f=S.players[S.out[0]],h=(()=>{for(let i=0;i<S.players.length;i++){const P=S.players[i];if(P.closed.includes(EZ)||P.open.includes(EZ)||(S.turn===i&&S.hand===EZ))return i}return null})();
  return shell(f.name+' is uit!',`<p class="note">${esc(f.name)} heeft als eerste al zijn stenen weggespeeld en wint. Hoe spelen jullie verder?</p>
@@ -977,7 +989,7 @@ const overExtra=()=>`<p class="note" style="text-align:center;font-weight:800">$
 return {view,click,icon,banner,rules,noCover:true,sheet:sheetF,overExtra,options:[{k:'sets',label:'Aantal stapels van 1 t/m 20',choices:[2,3,4,5,6,7,8],def:n=>Math.min(8,n*2),note:v=>(v*20+1)+' tegels in totaal'}]};
 })();
 const DISCLAIMER='Ezelen (uit de Spellenkast) is een hobbyproject, alleen bedoeld voor eigen gebruik. Niet verspreiden of delen met anderen zonder toestemming van de maker.';
-const GATE_HASH='db960c72f3b4dff286c0f329a77b283dd4a9cba00834d940d1db05e7e184b5fc';
+const GATE_HASH='fae2489d493390679d09c9c695cfc315ed326fbf6a7dd3ea9984e03f42fe5d5a';
 function sha256hex(str){
  // kleine SHA-256 (werkt ook waar crypto.subtle ontbreekt)
  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
