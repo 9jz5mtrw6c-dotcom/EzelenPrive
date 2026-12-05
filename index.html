@@ -552,8 +552,8 @@ function endTurn(S){
 }
 function toOwn(S){
  if(S.phase!=='berg'||S.pool.length||S.hand!=null)return;
- S.phase='own';S.players.forEach(p=>{p.closed=p.open.slice().reverse();p.open=[]});
- log(S,'De berg is op! Iedereen draait zijn open stapel om. Vanaf nu speel je van je eigen stapel.');
+ S.phase='own';
+ log(S,'De berg is op! Vanaf nu speel je van je eigen stapel. Ben je aan de beurt, dan keer je zelf je open stapel om wanneer jij dat wilt.');
  const n=S.players.length;for(let k=0;k<n;k++)checkOut(S,(S.turn+k)%n);
  if(S.status==='play'&&S.phase==='own'&&isOut(S,S.turn))endTurn(S);
 }
@@ -571,7 +571,7 @@ function act(S,me,a){
  switch(a.t){
  case 'flip':
   if(S.hand!=null)return 'Leg eerst je omgedraaide tegel neer.';
-  if(S.phase!=='own')return 'Pak een tegel uit de berg.';if(!P.closed.length)return P.open.length?'Je dichte stapel is op. Keer eerst zelf je open stapel om.':'Je hebt geen stenen meer.';
+  if(S.phase!=='own')return 'Pak een tegel uit de berg.';if(!P.closed.length)return P.open.length?'Je dichte stapel is leeg. Keer eerst zelf je open stapel om.':'Je hebt geen stenen meer.';
   if(canAny(S,me))penalty(S,me,'vergat een zet');if(S.status!=='play'||S.phase!=='own')return null;
   if(!P.closed.length)return null;
   S.hand=P.closed.pop();return null;
@@ -970,8 +970,8 @@ function click(a,v){
 const icon=()=>`<img class="gicon" src="${EZ_LOGO}" alt="" width="96" height="96">`;
 const banner=()=>`<img class="mbanner" src="${EZ_LOGO}" alt="Ezelen" width="180" height="180">`;
 const rules=`<p>Jullie eigen variant. Er zijn een aantal stapels tegels van 1 t/m 20 (kies je bij het starten, standaard 2 per speler) en één ezel. Alle tegels liggen dicht in een berg in het midden.</p>
-<h3>Deel 1: de berg</h3><p>Pak om de beurt een tegel uit de berg. Kun je hem kwijt in het midden of bij een medespeler, dan mag je nog een keer pakken. Kan dat niet, dan gaat hij op je eigen open stapel en is je beurt voorbij. Is de berg op, dan draait iedereen zijn open stapel om: die wordt je dichte stapel.</p>
-<h3>Deel 2: je eigen stapel</h3><p>Draai je bovenste tegel om. Past hij ergens, leg hem dan neer en draai de volgende om. Past hij nergens (of wil je niet), dan gaat hij op je eigen open stapel en is je beurt voorbij. De bovenste tegel van je eigen open stapel mag je tijdens je beurt ook kwijt.</p>
+<h3>Deel 1: de berg</h3><p>Pak om de beurt een tegel uit de berg. Kun je hem kwijt in het midden of bij een medespeler, dan mag je nog een keer pakken. Kan dat niet, dan gaat hij op je eigen open stapel en is je beurt voorbij. Is de berg op, dan begint deel 2. Iedereen houdt zijn open stapel tot hij die zelf omkeert, dus je kunt er nog steeds tegels op kwijt.</p>
+<h3>Deel 2: je eigen stapel</h3><p>Ben je aan de beurt en heb je nog geen dichte stapel, dan mag je eerst de bovenste tegel van je open stapel spelen. Wil je verder, kies dan <b>Open stapel omkeren</b>: je open stapel wordt je dichte stapel. Draai je bovenste tegel om. Past hij ergens, leg hem dan neer en draai de volgende om. Past hij nergens (of wil je niet), dan gaat hij op je eigen open stapel en is je beurt voorbij. De bovenste tegel van je eigen open stapel mag je tijdens je beurt ook kwijt.</p>
 <h3>Waar mag een tegel op?</h3><p><b>Midden:</b> een 1 begint een nieuwe stapel, daarna steeds 1 hoger tot 20. Een volle stapel gaat aan het eind van de beurt weg.<br><b>Bij een medespeler:</b> op zijn open stapel mag een tegel die 1 hoger of 1 lager is. Een 2 kan dus op een 3 en op een 1.</p>
 <h3>De ezel</h3><p>De ezel mag alleen op een 20, en op een ezel mag alleen een 20. Kun je hem nergens op een 20 kwijt, dan gaat hij op je eigen open stapel (daar hoeft geen 20 te liggen) en is je beurt voorbij.</p>
 <h3>Strafkaarten</h3><p>Het midden gaat voor: past je tegel in het midden, dan moet hij daar. Leg je hem toch bij een medespeler, of pak je een nieuwe tegel (of leg je op je eigen stapel) terwijl je nog iets kwijt had gekund, dan krijg je van iedere medespeler een strafkaart op je open stapel. Dat geldt ook voor de bovenste tegel van je eigen open stapel. De app geeft geen hints: zelf goed opletten!</p>
@@ -979,7 +979,7 @@ const rules=`<p>Jullie eigen variant. Er zijn een aantal stapels tegels van 1 t/
 <h3>Einde</h3><p>Wie als eerste al zijn stenen kwijt is (dicht én open), heeft gewonnen. Op dat moment kiezen jullie:</p><p><b>Stoppen:</b> wie op dat moment de ezel heeft, is de ezel en verliest.<br><b>Doorspelen:</b> de anderen spelen door tot er één speler over is. Die is de ezel.</p><p>Komt de ezel op een middenstapel van 20, dan verdwijnt hij met die stapel uit het spel. Er wordt gewoon doorgespeeld tot de eerste speler uit is. Kiezen jullie dan voor stoppen, dan is niemand de ezel.</p>`;
 function sheetF(me){
  if(ui.askTurn&&S.status==='play'&&S.phase==='own'&&me===S.turn&&S.players[me]&&!S.players[me].closed.length&&S.hand==null)
-  return shell('Open stapel omkeren?',`<p class="note">Je dichte stapel is op. Wil je je open stapel omkeren? Die wordt dan je nieuwe dichte stapel en daarna draai je de bovenste tegel om.</p><p class="note">Kun je je bovenste open tegel nog ergens kwijt? Doe dat dan eerst, anders krijg je strafkaarten.</p>
+  return shell('Open stapel omkeren?',`<p class="note">Je dichte stapel is leeg. Wil je je open stapel omkeren? Die wordt dan je nieuwe dichte stapel en daarna draai je de bovenste tegel om.</p><p class="note">Kun je je bovenste open tegel nog ergens kwijt? Doe dat dan eerst, anders krijg je strafkaarten.</p>
   <button class="btn" data-a="zturn" ${writing?'disabled':''}>Ja, omkeren</button><button class="btn alt" data-a="zturnno">Nee, nog niet</button>`,false);
  if(S.phase!=='choose'||S.status!=='play')return '';
  const f=S.players[S.out[0]],h=(()=>{for(let i=0;i<S.players.length;i++){const P=S.players[i];if(P.closed.includes(EZ)||P.open.includes(EZ)||(S.turn===i&&S.hand===EZ))return i}return null})();
