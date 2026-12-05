@@ -672,7 +672,7 @@ function vMenu(){
  <div class="card"><h3>Online, ieder op eigen telefoon</h3>
   <label class="lbl" for="nm">Jouw naam</label><input id="nm" maxlength="14" autocomplete="nickname" value="${esc(myName)}" placeholder="Bijv. Sanne">
   <button class="btn" data-a="create" ${on?'':'disabled'}>Nieuw spel maken</button>
-  <div style="display:flex;gap:8px"><input id="jc" maxlength="4" placeholder="CODE" style="text-transform:uppercase;letter-spacing:4px;font-weight:800;text-align:center"><button class="btn alt" style="width:auto;flex:none" data-a="join" ${on?'':'disabled'}>Meedoen</button></div>
+  <div style="display:flex;gap:8px"><input id="jc" maxlength="4" value="${esc(jcVal)}" placeholder="CODE" style="text-transform:uppercase;letter-spacing:4px;font-weight:800;text-align:center"><button class="btn alt" style="width:auto;flex:none" data-a="join" ${on?'':'disabled'}>Meedoen</button></div>${on?lostHint:''}
   <p class="note">${dbState==='wait'?'Verbinding maken…':on?'Maak een spel en geef de code van 4 letters aan de anderen. Zij openen deze website, vullen de code in en doen mee. Het spel blijft bewaard: elke dag een zet kan, een snel potje ook. In de wachtkamer kun je ook computerspelers toevoegen.':'Online spelen is nog niet ingesteld of er is geen verbinding. Spelen op één telefoon kan altijd.'}</p></div>
  <div class="card"><h3>Op één telefoon of tegen de computer</h3><p class="note">Speel alleen tegen computerspelers, of samen op één toestel (eventueel aangevuld met computers).</p><button class="btn alt" data-a="localSetup">Spelen op deze telefoon</button></div>
  <button class="btn alt" data-a="sheet" data-v="rules">Spelregels</button><p class="disc">${esc(DISCLAIMER)}<br><span class="ver">Versie ${APP_VERSION} · ${APP_DATE}</span><br><button class="lockbtn" data-a="lock">Dit toestel vergrendelen</button></p></main>`;
@@ -688,7 +688,7 @@ function vLocalSetup(){
 }
 function vLobby(){
  const host=S.host===myId,ins=S.players.some(p=>p.id===myId),g=cat(gid);
- return `<header class="mhead"><div class="wrap"><div class="row"><button class="back" data-a="leaveLobby">‹ Verlaten</button></div><h1>Wachten op spelers</h1><p>${esc(g.name)} · deel deze code met je medespelers.</p></div></header>
+ return `<header class="mhead"><div class="wrap"><div class="row"><button class="back" data-a="leaveLobby">‹ Terug</button></div><h1>Wachten op spelers</h1><p>${esc(g.name)} · deel deze code met je medespelers.</p></div></header>
  <main class="wrap stack"><div class="card"><div class="code">${esc(code)}</div>
  <div class="plist">${S.players.map(p=>`<div class="prow"><span class="dot" style="background:${(COL[p.color]||COL[0]).h}"></span>${esc(p.name)}${p.id===myId?' <span class="muted small">(jij)</span>':''}${p.id===S.host?' <span class="muted small">· maakt het spel</span>':''}${p.bot&&host?`<button class="x sm" style="margin-left:auto" data-a="rmBot" data-v="${esc(p.id)}" aria-label="Computer weghalen">×</button>`:''}</div>`).join('')}
  ${Array(Math.max(0,g.max-S.players.length)).fill('<div class="prow muted">Vrije plek</div>').join('')}</div>
@@ -701,7 +701,7 @@ function vLobby(){
 function vGame(){
  const me=meIdx(),g=cat(gid);
  return `<div class="g"><div class="gtop"><button class="ib" data-a="leave" aria-label="Terug naar menu">‹</button><div class="ttl">${esc(g.name)} · ${mode==='online'?'code '+esc(code):'één telefoon'}</div><button class="ib" data-a="sheet" data-v="log" aria-label="Verloop">≡</button><button class="ib" data-a="sheet" data-v="rules" aria-label="Spelregels">?</button></div>
- ${UIS[gid].view(me)}${S.status==='over'?`<div class="acts"><button class="ab pri wide" data-a="sheet" data-v="over">Uitslag</button><button class="ab wide" data-a="newGame">Nieuw spel</button></div>`:''}</div>`;
+ ${mode==='online'&&me<0&&S.players.some(p=>!p.bot)?`<div class="offer"><b>Ben jij een van de spelers?</b><span class="note">Deze telefoon herkent je niet (meer). Tik op je naam om verder te spelen.</span><div class="row" style="flex-wrap:wrap">${S.players.map((p,i)=>p.bot?'':`<button class="btn alt" style="width:auto;flex:1" data-a="claim" data-v="${i}" ${writing?'disabled':''}>${dot(i)} ${esc(p.name)}</button>`).join('')}</div></div>`:''}${UIS[gid].view(me)}${S.status==='over'?`<div class="acts"><button class="ab pri wide" data-a="sheet" data-v="over">Uitslag</button><button class="ab wide" data-a="newGame">Nieuw spel</button></div>`:''}</div>`;
 }
 function vCover(){const p=S.players[cover];return `<div class="cover"><div><svg viewBox="-1.1 -1.1 2.2 2.2" width="90" height="90"><polygon points="${hexPts(0,0,1)}" fill="${COL[p.color].h}" stroke="#fff" stroke-width=".06"/></svg><h2>Geef de telefoon aan ${esc(p.name)}</h2><p style="color:#cfe6ea;margin:0 0 20px">De anderen kijken even weg.</p><button class="btn" data-a="uncover">Ik ben ${esc(p.name)}</button></div></div>`}
 function sheetHTML(){
@@ -716,7 +716,7 @@ function render(){
  const y=window.scrollY;let h='';
  try{document.title=(mode==='online'&&(view==='game')&&S&&S.status==='play'&&ENG.ezel.actor(S)===meIdx()?'● Jouw beurt · ':'')+'Ezelen'}catch(e){}
  if(view==='menu')h=vMenu();else if(view==='localSetup')h=vLocalSetup();
- else if(view==='lobby'&&S)h=vLobby();else if(view==='game'&&S&&S.players&&S.status!=='lobby')h=vGame();else{view='menu';h=vMenu()}
+ else if(view==='lobby'&&S)h=vLobby();else if(view==='game'&&S&&S.players&&S.status!=='lobby')h=vGame();else if((view==='game'||view==='lobby')&&mode==='online'&&code&&!S)h=`<div class="wrap stack"><p class="muted" style="text-align:center;padding-top:40vh">Spel ${esc(code)} laden…</p><button class="btn alt" data-a="leave">Terug naar het menu</button></div>`;else{view='menu';h=vMenu()}
  if(view==='game'&&S&&cover!=null&&mode==='local'&&S.status==='play')h+=vCover();else h+=sheetHTML();
  app.innerHTML=h;if(view==='game')window.scrollTo(0,y);
 }
@@ -739,11 +739,11 @@ const TABLE='spellen';
 function makeDb(){
  if(!SUPABASE_URL||!SUPABASE_KEY||!globalThis.supabase)return null;
  const sb=globalThis.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false}});
- const snap=row=>({exists:!!row,data:()=>({json:JSON.stringify(row.state)}),metadata:{fromCache:false}});
+ const snap=row=>({exists:!!row,code:row&&row.code,data:()=>({json:JSON.stringify(row.state)}),metadata:{fromCache:false}});
  const fail=e=>{const x=new Error(e&&e.message||'db');x.code=e&&e.code;return x};
  return {
   doc(path){const c=path.split('/')[1];const ref={
-   async get(){const {data,error}=await sb.from(TABLE).select('code,v,state').eq('code',c).maybeSingle();if(error)throw fail(error);return snap(data)},
+   async get(){const {data,error}=await sb.from(TABLE).select('code,v,state').eq('code',c).maybeSingle();if(error)throw fail(error);if(data&&data.code!==c)throw fail({message:'verkeerd spel'});return snap(data)},
    async set(d){const state=JSON.parse(d.json);
     if(d.v<=1){const {error}=await sb.from(TABLE).insert({code:c,game:d.game,v:d.v,status:d.status,state});if(error)throw fail(error);return}
     // alleen opslaan als niemand anders intussen een zet deed (versie moet nog kloppen)
@@ -751,20 +751,20 @@ function makeDb(){
     if(error)throw fail(error);if(!data||!data.length){const x=new Error('conflict');x.code='conflict';throw x}},
    onSnapshot(cb,err){let live=true;
     ref.get().then(s=>{if(live)cb(s)}).catch(e=>{if(live&&err)err(e)});
-    const ch=sb.channel('spel-'+c+'-'+Math.random().toString(36).slice(2,6)).on('postgres_changes',{event:'*',schema:'public',table:TABLE,filter:'code=eq.'+c},pl=>{if(!live)return;if(pl.eventType==='DELETE')cb({exists:false,metadata:{fromCache:false}});else if(pl.new&&pl.new.state)cb(snap(pl.new));else ref.get().then(s=>{if(live)cb(s)}).catch(()=>{})}).subscribe();
+    const ch=sb.channel('spel-'+c+'-'+Math.random().toString(36).slice(2,6)).on('postgres_changes',{event:'*',schema:'public',table:TABLE,filter:'code=eq.'+c},pl=>{if(!live)return;const row=pl.eventType==='DELETE'?pl.old:pl.new;if(!row||row.code!==c)return;if(pl.eventType==='DELETE')cb({exists:false,metadata:{fromCache:false}});else if(pl.new&&pl.new.state)cb(snap(pl.new));else ref.get().then(s=>{if(live)cb(s)}).catch(()=>{})}).subscribe();
     return ()=>{live=false;try{sb.removeChannel(ch)}catch(e){}}}
   };return ref},
   async list(codes){if(!codes.length)return [];const {data,error}=await sb.from(TABLE).select('code,v,status,state,updated_at').in('code',codes).eq('game','ezel');if(error)throw fail(error);return data||[]}
  };
 }
 /* ---------- mijn online spellen (bewaard per toestel) ---------- */
-let myGames=null;
+let myGames=null,jcVal='';
 function myCodes(){try{const a=JSON.parse(ls.get('ezelen-codes')||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
 function addCode(c){const a=myCodes().filter(x=>x!==c);a.unshift(c);ls.set('ezelen-codes',JSON.stringify(a.slice(0,30)))}
 function dropCode(c){ls.set('ezelen-codes',JSON.stringify(myCodes().filter(x=>x!==c)));if(myGames)myGames=myGames.filter(r=>r.code!==c)}
 async function refreshMyGames(){if(!db)return;const codes=myCodes();try{const rows=await db.list(codes);
  const found=new Set(rows.map(r=>r.code));codes.filter(c=>!found.has(c)).forEach(c=>dropCode(c));myGames=rows}catch(e){}
- if(view==='menu'&&!sheet)render()}
+ const ae=document.activeElement;if(view==='menu'&&!sheet&&!(ae&&ae.tagName==='INPUT'))render()}
 function gameLine(r){const G=r.state||{},pl=G.players||[],me=pl.findIndex(p=>p.id===myId);
  if(G.status==='lobby')return {o:2,t:'Wachtkamer · '+pl.length+' speler'+(pl.length===1?'':'s')};
  if(G.status==='over')return {o:3,t:'Afgelopen'+(G.loser!=null&&pl[G.loser]?' · '+pl[G.loser].name+' is de ezel':'')};
@@ -777,6 +777,7 @@ function myGamesHTML(){
  if(!myGames.length)return '';
  const rows=myGames.map(r=>({r,l:gameLine(r)})).sort((a,b)=>a.l.o-b.l.o||String(b.r.updated_at).localeCompare(String(a.r.updated_at)));
  return `<div class="card"><h3>Mijn online spellen</h3><div class="dl">${rows.map(({r,l})=>`<div class="drow"><div class="t"><b>${esc(r.code)} · ${esc((r.state.players||[]).map(p=>p.name).join(', '))}</b><span style="${l.me?'color:var(--coral);font-weight:800':''}">${esc(l.t)}</span></div>${l.o===3?`<button class="x" data-a="dropCode" data-v="${esc(r.code)}" aria-label="Uit de lijst halen">×</button>`:''}<button class="btn ${l.me?'':'alt'}" data-a="openCode" data-v="${esc(r.code)}">${l.o===3?'Bekijk':'Open'}</button></div>`).join('')}</div><p class="note">Elk spel blijft bewaard. Doe een zet wanneer het jou uitkomt.</p></div>`}
+const lostHint='<p class="note">Spel kwijt? Vul de code in en tik op Meedoen: dan kies je je eigen naam en speel je verder.</p>';
 /* ---------- opslaan ---------- */
 const wrapDoc=G=>({json:JSON.stringify(G),v:G.v||0,status:G.status,game:G.game||gid,at:Date.now()});
 const docRef=c=>db.doc('spel/'+c);
@@ -803,7 +804,7 @@ async function commitOnline(fn,quiet){
 let room=null,rm=null,rmUnsub=null,poll=null;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(mode==='online'&&code&&view!=='menu')fetchNow();else if(view==='menu')refreshMyGames()});
 function ping(v){if(rm)rm.emit('upd',{v}).catch(()=>{})}
-async function fetchNow(){if(!db||!code)return;try{const s=await docRef(code).get();if(!s.exists)return;const d=JSON.parse(s.data().json);if(!S||d.v>S.v){if(writing)return;S=d;onState()}}catch(e){}}
+async function fetchNow(){if(!db||!code)return;const c=code;try{const s=await docRef(c).get();if(!s.exists||code!==c||(s.code&&s.code!==c))return;const d=JSON.parse(s.data().json);if(!S||d.v>S.v){if(writing)return;S=d;onState()}}catch(e){}}
 async function joinRoom(c){
  leaveRoom();if(!room)return;
  try{const r=await room.join('spel-'+c.toLowerCase());if(code!==c){r.leave().catch(()=>{});return}rm=r;
@@ -839,6 +840,7 @@ function subscribe(c){
  app.innerHTML=`<div class="wrap stack"><p class="muted" style="text-align:center;padding-top:40vh">Spel ${esc(c)} laden…</p></div>`;
  const t=setTimeout(()=>{if(!S)toast('Het laden duurt lang. Controleer je verbinding.')},10000);
  unsub=docRef(c).onSnapshot(snap=>{
+  if(code!==c||mode!=='online')return;if(snap.code&&snap.code!==c)return;
   if(!snap.exists){if(!snap.metadata.fromCache){clearTimeout(t);toast('Spel '+c+' niet gevonden.');dropCode(c);view='menu';S=null;render()}return}
   clearTimeout(t);let d;try{d=JSON.parse(snap.data().json)}catch(e){return}
   if(S&&(d.v<S.v||(writing&&d.v<=S.v)))return;S=d;onState();
@@ -856,7 +858,7 @@ async function createOnline(){
  ui={};subscribe(c);
 }
 function joinFn(cur){
- if(cur.status!=='lobby')return cur.players.some(p=>p.id===myId)?null:'Dit spel is al begonnen.';
+ if(cur.status!=='lobby')return null;
  const ex=cur.players.find(p=>p.id===myId);if(ex){ex.name=myName;return null}
  if(cur.players.length>=cat(cur.game).max)return 'Dit spel is vol.';
  const used=cur.players.map(p=>p.color);cur.players.push({id:myId,name:myName,color:[0,1,2,3].find(x=>!used.includes(x))});return null;
@@ -874,7 +876,7 @@ function go(h){if(location.hash!=='#'+h)location.hash=h;else route()}
 function route(){
  if(gid!=='ezel'){stopSub();S=null;gid='ezel';view='menu';ui={}}else if(!['game','lobby','localSetup'].includes(view))view='menu';
  sheet=null;render()}
-app.addEventListener('input',e=>{const t=e.target;if(t.dataset.ln!=null)localNames[+t.dataset.ln]=t.value;if(t.id==='nm'){myName=t.value.trim().slice(0,14);ls.set('spelkast-name',myName)}if(t.id==='jc')t.value=t.value.toUpperCase().replace(/[^A-Z]/g,'')});
+app.addEventListener('input',e=>{const t=e.target;if(t.dataset.ln!=null)localNames[+t.dataset.ln]=t.value;if(t.id==='nm'){myName=t.value.trim().slice(0,14);ls.set('spelkast-name',myName)}if(t.id==='jc'){t.value=t.value.toUpperCase().replace(/[^A-Z]/g,'');jcVal=t.value}});
 function stopSub(){if(unsub)try{unsub()}catch(e){}unsub=null;leaveRoom();if(poll)clearInterval(poll);poll=null}
 app.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,v=b.dataset.v;
@@ -898,12 +900,12 @@ app.addEventListener('click',e=>{
  case 'dropCode':dropCode(v);render();return;
  case 'create':createOnline();return;
  case 'join':joinOnline();return;
+ case 'claim':{const k=+v;commitOnline(cur=>{const P=cur.players[k];if(!P||P.bot)return 'Kies een speler.';if(cur.players.some(q=>q.id===myId))return null;if(cur.host===P.id)cur.host=myId;P.id=myId;return null});return}
  case 'joinAgain':if(!myName){toast('Ga terug en vul je naam in.');return}commitOnline(joinFn);return;
  case 'start':commitOnline(cur=>{if(cur.status!=='lobby')return 'Het spel is al begonnen.';if(cur.host!==myId)return 'Alleen de maker kan starten.';if(cur.players.length<cat(cur.game).min)return 'Er zijn meer spelers nodig.';
   const pl=cur.players.slice();for(let i=pl.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pl[i],pl[j]]=[pl[j],pl[i]]}
   const g=ENG[cur.game].newGame(pl,optsFor(cur.game,pl.length,cur.opts)),ov=cur.v,game=cur.game;Object.keys(cur).forEach(k=>delete cur[k]);Object.assign(cur,g);cur.players.forEach((p,k)=>{if(pl[k].bot)p.bot=true});cur.v=ov;cur.host=myId;cur.game=game;return null});return;
- case 'leaveLobby':{if(S&&S.status==='lobby')commitOnline(cur=>{if(cur.status!=='lobby')return null;cur.players=cur.players.filter(p=>p.id!==myId);return null});
-  stopSub();S=null;dropCode(code);view='menu';refreshMyGames();render();return}
+ case 'leaveLobby':{stopSub();S=null;view='menu';refreshMyGames();render();return}
  case 'leave':stopSub();S=null;sheet=null;cover=null;view='menu';render();refreshMyGames();return;
  case 'newGame':{if(mode==='local'){ls.del('spelkast-local-'+gid);view='localSetup'}else{stopSub();view='menu';refreshMyGames()}S=null;sheet=null;render();return}
  case 'uncover':cover=null;render();scheduleBots();return;
